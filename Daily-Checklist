@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Discipline Sheet</title>
+<style>
+  * { box-sizing: border-box; }
+  #root {
+    --ink: #1c1a17;
+    --paper: #faf6ef;
+    --line: #d8cfc0;
+    --gold: #a8763e;
+    --sage: #6b7a5e;
+    --muted: #8c8272;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    color: var(--ink);
+    background: var(--paper);
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 28px 22px 40px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .header { text-align: center; margin-bottom: 18px; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+  .header h1 { font-size: 22px; letter-spacing: 1px; margin: 0 0 4px; text-transform: uppercase; }
+  .header .date { font-size: 13px; color: var(--muted); font-style: italic; }
+  .streak-box {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #f1ead9; border: 1px solid var(--line); border-radius: 4px;
+    padding: 10px 14px; margin-bottom: 20px; font-size: 13px;
+  }
+  .streak-box .num { font-size: 20px; font-weight: bold; color: var(--gold); }
+  .section { margin-bottom: 18px; }
+  .section h2 {
+    font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 8px;
+  }
+  .item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 14.5px; cursor: pointer; }
+  .item input[type=checkbox] { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--sage); cursor: pointer; }
+  .item.done label { text-decoration: line-through; color: var(--muted); }
+  .item label { cursor: pointer; flex: 1; line-height: 1.35; }
+  .sub { font-size: 12px; color: var(--muted); font-style: italic; margin-top: 1px; }
+  .reps-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .reps-row .block { flex: 1; min-width: 90px; }
+  .reps-row label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .reps-row input[type=number] {
+    width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px;
+    font-family: inherit; font-size: 14px; background: #fff;
+  }
+  .bar-outer { height: 6px; background: #e5ddcc; border-radius: 3px; margin-top: 3px; overflow: hidden; }
+  .bar-inner { height: 100%; background: var(--sage); transition: width .3s; }
+  textarea, .affirm-input {
+    width: 100%; border: 1px solid var(--line); border-radius: 3px; padding: 8px;
+    font-family: inherit; font-size: 14px; background: #fff; resize: vertical;
+  }
+  .no-social-box {
+    background: #f1ead9; border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; margin-bottom: 4px;
+  }
+  .no-social-box .row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 6px; }
+  .no-social-box .phase { font-weight: bold; color: var(--sage); }
+  .reset-link { font-size: 11px; color: var(--muted); text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; }
+  .weekly-box { display: flex; align-items: center; justify-content: space-between; background: #f1ead9; border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; }
+  .footer-note { text-align: center; font-size: 11px; color: var(--muted); margin-top: 22px; font-style: italic; }
+  .prompt-item { font-size: 13.5px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .prompt-item:last-child { border-bottom: none; }
+  button.small-btn {
+    font-family: inherit; font-size: 12px; background: var(--sage); color: #fff; border: none;
+    padding: 6px 12px; border-radius: 3px; cursor: pointer;
+  }
+  button.small-btn:hover { opacity: .9; }
+  body { margin: 0; padding: 20px 10px; background: #ece4d3; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function(){
+  const todayKey = () => new Date().toISOString().slice(0,10);
+  const dailyItems = [
+    {id:'read', label:'Reading'},
+    {id:'study', label:'Studying'},
+    {id:'work', label:'Working'},
+    {id:'revise', label:'Revising'},
+    {id:'yoga', label:'Yoga / Brahmacharya practice'},
+    {id:'transmute_study', label:'Studying sexual transmutation'},
+    {id:'friend_q', label:"Create questions for a friend (deep self-inquiry)"},
+    {id:'no_sexual', label:'No sexual distractions today'},
+    {id:'business', label:'Work on business / expand ideas'},
+  ];
+  const promptBank = [
+    "What are you avoiding feeling right now?",
+    "What would you do today if no one was watching?",
+    "What's one belief about yourself you're ready to drop?",
+    "Where in your life are you performing instead of being honest?",
+    "What does your body need that you keep ignoring?",
+    "What's the version of you that you're scared to become?",
+    "What are you tolerating that you shouldn't be?",
+    "If this season of your life is a test, what's it testing?"
+  ];
+
+  let state = { checks:{}, reps:{}, affirm:'', noSocialStart:null, noSocialPhase:'strict', weekly:{} };
+  const root = document.getElementById('root');
+  root.innerHTML = '<div style="text-align:center;padding:20px;color:#8c8272;">Loading...</div>';
+
+  function weekKey(d){
+    const dt = new Date(d);
+    const onejan = new Date(dt.getFullYear(),0,1);
+    const week = Math.ceil((((dt-onejan)/86400000)+onejan.getDay()+1)/7);
+    return dt.getFullYear()+'-W'+week;
+  }
+
+  function load(){
+    try {
+      const raw = localStorage.getItem('discipline-state');
+      if (raw) state = JSON.parse(raw);
+    } catch(e) { /* first run, no data yet */ }
+    render();
+  }
+  function save(){
+    try { localStorage.setItem('discipline-state', JSON.stringify(state)); }
+    catch(e) { console.error('save failed', e); }
+  }
+
+  function toggleCheck(id){
+    const k = todayKey();
+    state.checks[k] = state.checks[k] || {};
+    state.checks[k][id] = !state.checks[k][id];
+    save(); render();
+  }
+  function toggleWeekly(){
+    const wk = weekKey(new Date());
+    state.weekly[wk] = !state.weekly[wk];
+    save(); render();
+  }
+  function updateReps(field, val){
+    const k = todayKey();
+    state.reps[k] = state.reps[k] || {};
+    state.reps[k][field] = Math.max(0, parseInt(val)||0);
+    save(); render();
+  }
+  function updateAffirm(val){ state.affirm = val; save(); }
+  function startNoSocial(){
+    state.noSocialStart = todayKey();
+    state.noSocialPhase = 'strict';
+    save(); render();
+  }
+  function resetNoSocial(){
+    if(confirm('Reset your no-socials streak back to Day 1?')){
+      state.noSocialStart = todayKey();
+      state.noSocialPhase = 'strict';
+      save(); render();
+    }
+  }
+  function daysSince(dateStr){
+    if(!dateStr) return 0;
+    const d1 = new Date(dateStr), d2 = new Date(todayKey());
+    return Math.floor((d2-d1)/86400000);
+  }
+
+  function render(){
+    const k = todayKey();
+    const checks = state.checks[k] || {};
+    const reps = state.reps[k] || {pushups:0, squats:0, situps:0};
+    const wk = weekKey(new Date());
+    const weeklyDone = !!state.weekly[wk];
+    const daysIn = daysSince(state.noSocialStart);
+    const phaseLabel = !state.noSocialStart
+      ? 'Not started'
+      : daysIn < 60
+        ? `Day ${daysIn+1} of 60 — Strict lockout`
+        : 'Reintroduction phase — max once a week';
+
+    const doneCount = dailyItems.filter(it => checks[it.id]).length;
+
+    root.innerHTML = `
+      <div class="header">
+        <h1>Daily Discipline Sheet</h1>
+        <div class="date">${new Date().toLocaleDateString(undefined,{weekday:'long', year:'numeric', month:'long', day:'numeric'})}</div>
+      </div>
+
+      <div class="streak-box">
+        <div>Today's checklist</div>
+        <div class="num">${doneCount}/${dailyItems.length}</div>
+      </div>
+
+      <div class="section">
+        <h2>Foundations</h2>
+        ${dailyItems.map(it => `
+          <div class="item ${checks[it.id]?'done':''}" data-id="${it.id}">
+            <input type="checkbox" ${checks[it.id]?'checked':''} data-check="${it.id}">
+            <label>${it.label}</label>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="section">
+        <h2>Movement</h2>
+        <div class="reps-row">
+          <div class="block">
+            <label>Push-ups (goal 200)</label>
+            <input type="number" min="0" data-rep="pushups" value="${reps.pushups||0}">
+            <div class="bar-outer"><div class="bar-inner" style="width:${Math.min(100,(reps.pushups||0)/200*100)}%"></div></div>
+          </div>
+          <div class="block">
+            <label>Squats (goal 60)</label>
+            <input type="number" min="0" data-rep="squats" value="${reps.squats||0}">
+            <div class="bar-outer"><div class="bar-inner" style="width:${Math.min(100,(reps.squats||0)/60*100)}%"></div></div>
+          </div>
+          <div class="block">
+            <label>Sit-ups (goal 50)</label>
+            <input type="number" min="0" data-rep="situps" value="${reps.situps||0}">
+            <div class="bar-outer"><div class="bar-inner" style="width:${Math.min(100,(reps.situps||0)/50*100)}%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>No Socials — 60 Day Reset</h2>
+        <div class="no-social-box">
+          <div class="row">
+            <span class="phase">${phaseLabel}</span>
+            ${state.noSocialStart ? `<button class="reset-link" id="resetNS">reset</button>` : ''}
+          </div>
+          ${!state.noSocialStart ? `<button class="small-btn" id="startNS">Start my 60 days</button>` :
+            (daysIn < 60 ? `<div class="sub">No checking socials at all until day 60. Every day counts.</div>` :
+            `<div class="sub">You're past day 60 — allow yourself a single check-in, once per week only. Not daily.</div>`)}
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Daily Affirmations</h2>
+        <textarea rows="2" id="affirmBox" placeholder="Write today's affirmation(s) here...">${state.affirm||''}</textarea>
+      </div>
+
+      <div class="section">
+        <h2>Question for a Friend</h2>
+        <div class="prompt-item">"${promptBank[new Date().getDate() % promptBank.length]}"</div>
+        <div class="sub">Rotates daily — send it to someone and see where it takes the conversation.</div>
+      </div>
+
+      <div class="section">
+        <h2>Weekly — Mindset Call</h2>
+        <div class="weekly-box">
+          <span>Call with colleague / partner this week</span>
+          <input type="checkbox" ${weeklyDone?'checked':''} id="weeklyCheck" style="width:18px;height:18px;">
+        </div>
+      </div>
+
+      <div class="footer-note">Consistency over intensity. A half-done sheet beaten daily outbuilds a perfect sheet done once.</div>
+    `;
+
+    root.querySelectorAll('[data-check]').forEach(el => {
+      el.addEventListener('change', () => toggleCheck(el.getAttribute('data-check')));
+    });
+    root.querySelectorAll('[data-rep]').forEach(el => {
+      el.addEventListener('change', () => updateReps(el.getAttribute('data-rep'), el.value));
+    });
+    const affirmBox = root.querySelector('#affirmBox');
+    if (affirmBox) affirmBox.addEventListener('change', () => updateAffirm(affirmBox.value));
+    const startBtn = root.querySelector('#startNS');
+    if (startBtn) startBtn.addEventListener('click', startNoSocial);
+    const resetBtn = root.querySelector('#resetNS');
+    if (resetBtn) resetBtn.addEventListener('click', resetNoSocial);
+    const weeklyCheck = root.querySelector('#weeklyCheck');
+    if (weeklyCheck) weeklyCheck.addEventListener('change', toggleWeekly);
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
